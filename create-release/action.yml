@@ -1,0 +1,93 @@
+name: Create Release
+description: >-
+  Create a stable release or a prerelease on GitHub, which also creates its tag, and optionally
+  move the vN major tag after a stable release.
+author: wuguishifu
+
+branding:
+  icon: package
+  color: blue
+
+inputs:
+  tag:
+    description: Tag to create, e.g. v1.2.3
+    required: true
+  stable:
+    description: true for a stable release, false for a prerelease. Defaults to whether the run was started by hand.
+    required: false
+    default: ${{ github.event_name == 'workflow_dispatch' }}
+  files:
+    description: Files to attach, one glob per line. Each glob has to match at least one file.
+    required: false
+    default: ''
+  notes-file:
+    description: >-
+      Notes to use, e.g. release-notes' path output. When empty GitHub generates them, starting from
+      the last stable release for a stable release.
+    required: false
+    default: ''
+  latest:
+    description: >-
+      auto, true or false: whether GitHub marks this release latest. auto marks stable releases.
+      Use false when several apps release in one repo.
+    required: false
+    default: auto
+  title:
+    description: Release title. Defaults to the tag.
+    required: false
+    default: ''
+  target:
+    description: Commit to tag
+    required: false
+    default: ${{ github.sha }}
+  tag-prefix:
+    description: Prefix in front of X.Y.Z in the tag. May be empty.
+    required: false
+    default: v
+  move-major-tag:
+    description: >-
+      true to point <tag-prefix>N (e.g. v1) at the target after a stable release, for actions that
+      consumers pin by major version. Needs a checkout.
+    required: false
+    default: 'false'
+  remote:
+    description: Git remote to push the major tag to
+    required: false
+    default: origin
+  repository:
+    description: owner/repo to release in
+    required: false
+    default: ${{ github.repository }}
+  token:
+    description: Token to create the release with (contents write)
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  url:
+    description: The release's URL
+    value: ${{ steps.release.outputs.url }}
+  major-tag:
+    description: The major tag that was moved, or empty
+    value: ${{ steps.release.outputs.major-tag }}
+
+runs:
+  using: composite
+  steps:
+    - name: Create release
+      id: release
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        STABLE: ${{ inputs.stable }}
+        FILES: ${{ inputs.files }}
+        NOTES_FILE: ${{ inputs.notes-file }}
+        LATEST: ${{ inputs.latest }}
+        TITLE: ${{ inputs.title }}
+        TARGET: ${{ inputs.target }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+        MOVE_MAJOR_TAG: ${{ inputs.move-major-tag }}
+        REMOTE: ${{ inputs.remote }}
+        GH_REPO: ${{ inputs.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/create-release.sh"

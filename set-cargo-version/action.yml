@@ -1,0 +1,37 @@
+name: Set Cargo Version
+description: >-
+  Write a version into a crate's Cargo.toml, or into its workspace's [workspace.package] when the
+  crate inherits it, preserving formatting.
+author: wuguishifu
+
+branding:
+  icon: package
+  color: blue
+
+inputs:
+  version:
+    description: Version to write, e.g. 1.2.3
+    required: true
+  path:
+    description: The crate's Cargo.toml, or a virtual workspace's
+    required: false
+    default: Cargo.toml
+
+outputs:
+  path:
+    description: The Cargo.toml that was changed
+    value: ${{ steps.set.outputs.path }}
+  section:
+    description: The table that was changed, [package] or [workspace.package]
+    value: ${{ steps.set.outputs.section }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set Cargo version
+      id: set
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        MANIFEST: ${{ inputs.path }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/set-cargo-version.sh"

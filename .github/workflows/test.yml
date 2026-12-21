@@ -6,8 +6,10 @@ on:
   pull_request:
   workflow_call:
 
+# pull-requests: read for release-notes, which lists the pull requests merged since v1.0.0
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   scripts:
@@ -44,14 +46,57 @@ jobs:
           version: ${{ steps.version.outputs.version }}
           image: ${{ github.repository }}
 
+      - name: plan release
+        id: plan
+        uses: ./plan-release
+        with:
+          stable: 'false'
+          bump-type: major
+
+      - name: set cargo version
+        id: cargo
+        uses: ./set-cargo-version
+        with:
+          version: ${{ steps.version.outputs.version }}
+          path: test/fixtures/Cargo.toml
+
+      # Reads this repo's real releases and pull requests, so it's what checks the gh and jq calls.
+      - name: release notes
+        id: notes
+        uses: ./release-notes
+        with:
+          stable: 'true'
+          footer: Footer
+
       - name: check outputs
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
           IMAGE: ${{ steps.docker.outputs.image }}
+          PLAN_VERSION: ${{ steps.plan.outputs.version }}
+          PLAN_PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+          PLAN_BUMP: ${{ steps.plan.outputs.bump-type }}
+          CARGO_SECTION: ${{ steps.cargo.outputs.section }}
+          NOTES: ${{ steps.notes.outputs.path }}
+          NOTES_PREVIOUS: ${{ steps.notes.outputs.previous-tag }}
         run: |
           set -x
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.0$ ]]
           [ "$TAG" == "v$VERSION" ]
           grep -q "\"version\": \"$VERSION\"" test/fixtures/package.json
           [[ "$IMAGE" == ghcr.io/*:"$VERSION"-* ]]
+
+          # a prerelease bumps the patch whatever bump-type says
+          [[ "$PLAN_VERSION" =~ ^[0-9]+\.[0-9]+\.[1-9][0-9]*$ ]]
+          [ "$PLAN_PRERELEASE" == "true" ]
+          [ "$PLAN_BUMP" == "patch" ]
+
+          [ "$CARGO_SECTION" == "[package]" ]
+          [ "$(sed -n 3p test/fixtures/Cargo.toml)" == "version = \"$VERSION\"" ]
+          [ "$(sed -n 7p test/fixtures/Cargo.toml)" == 'version = "1"' ]
+
+          cat "$NOTES"
+          [[ "$NOTES_PREVIOUS" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -qx "## Changes since $NOTES_PREVIOUS" "$NOTES"
+          grep -qx "Footer" "$NOTES"
+          grep -qx "Built from $GITHUB_SHA." "$NOTES"

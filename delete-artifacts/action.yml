@@ -1,0 +1,44 @@
+name: Delete Artifacts
+description: >-
+  Delete a workflow run's artifacts once what they carried has been released.
+author: wuguishifu
+
+branding:
+  icon: trash-2
+  color: blue
+
+inputs:
+  prefix:
+    description: Name prefixes of the artifacts to delete, one per line. Empty deletes all of the run's artifacts.
+    required: false
+    default: ''
+  run-id:
+    description: Workflow run whose artifacts to delete
+    required: false
+    default: ${{ github.run_id }}
+  repository:
+    description: owner/repo the run is in
+    required: false
+    default: ${{ github.repository }}
+  token:
+    description: Token to delete artifacts with (actions write)
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  deleted:
+    description: How many artifacts were deleted
+    value: ${{ steps.delete.outputs.deleted }}
+
+runs:
+  using: composite
+  steps:
+    - name: Delete artifacts
+      id: delete
+      shell: bash
+      env:
+        PREFIXES: ${{ inputs.prefix }}
+        RUN_ID: ${{ inputs.run-id }}
+        GH_REPO: ${{ inputs.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/delete-artifacts.sh"

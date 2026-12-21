@@ -1,0 +1,75 @@
+name: Plan Release
+description: >-
+  Pick a release's track and version: a stable release when run by hand, bumped by the amount
+  given, or a patch prerelease otherwise.
+author: wuguishifu
+
+branding:
+  icon: git-branch
+  color: blue
+
+inputs:
+  bump-type:
+    description: >-
+      major, minor or patch: how far a stable release bumps, usually the workflow_dispatch input.
+      Prereleases always bump the patch, so this is ignored for them and may be empty.
+    required: false
+    default: minor
+  stable:
+    description: true for a stable release, false for a prerelease. Defaults to whether the run was started by hand.
+    required: false
+    default: ${{ github.event_name == 'workflow_dispatch' }}
+  stable-branch:
+    description: Branch stable releases must be made from, since their notes count what was merged into it. Empty allows any.
+    required: false
+    default: main
+  tag-prefix:
+    description: Prefix in front of X.Y.Z in tag names, e.g. "v" or "topaz-v". May be empty.
+    required: false
+    default: v
+  initial-version:
+    description: Version to bump from when no matching tag exists yet.
+    required: false
+    default: 0.0.0
+  remote:
+    description: Git remote to read tags from. The repo must be checked out first.
+    required: false
+    default: origin
+
+outputs:
+  version:
+    description: New version, e.g. 1.2.3
+    value: ${{ steps.plan.outputs.version }}
+  tag:
+    description: New tag, e.g. v1.2.3
+    value: ${{ steps.plan.outputs.tag }}
+  previous-version:
+    description: Version of the latest existing tag, prerelease or not, or empty if there was none
+    value: ${{ steps.plan.outputs.previous-version }}
+  previous-tag:
+    description: Latest existing tag, prerelease or not, or empty if there was none
+    value: ${{ steps.plan.outputs.previous-tag }}
+  stable:
+    description: "'true' for a stable release, 'false' for a prerelease"
+    value: ${{ steps.plan.outputs.stable }}
+  prerelease:
+    description: "'true' for a prerelease, 'false' for a stable release"
+    value: ${{ steps.plan.outputs.prerelease }}
+  bump-type:
+    description: The bump that was applied
+    value: ${{ steps.plan.outputs.bump-type }}
+
+runs:
+  using: composite
+  steps:
+    - name: Plan release
+      id: plan
+      shell: bash
+      env:
+        STABLE: ${{ inputs.stable }}
+        STABLE_BUMP_TYPE: ${{ inputs.bump-type }}
+        STABLE_BRANCH: ${{ inputs.stable-branch }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+        INITIAL_VERSION: ${{ inputs.initial-version }}
+        REMOTE: ${{ inputs.remote }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/plan-release.sh"

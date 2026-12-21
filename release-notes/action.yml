@@ -1,0 +1,81 @@
+name: Release Notes
+description: >-
+  Write release notes: the pull requests merged since the last stable release for a stable
+  release, or the commit it was built from for a prerelease.
+author: wuguishifu
+
+branding:
+  icon: file-text
+  color: blue
+
+inputs:
+  stable:
+    description: true for a stable release, false for a prerelease. Defaults to whether the run was started by hand.
+    required: false
+    default: ${{ github.event_name == 'workflow_dispatch' }}
+  tag-prefix:
+    description: Prefix in front of X.Y.Z in the releases' tags. May be empty.
+    required: false
+    default: v
+  label:
+    description: Only list pull requests with this label, e.g. one per app in a monorepo
+    required: false
+    default: ''
+  base-branch:
+    description: Branch the pull requests were merged into
+    required: false
+    default: main
+  footer:
+    description: Markdown to add after the list, e.g. where the image is
+    required: false
+    default: ''
+  sha:
+    description: Commit being released
+    required: false
+    default: ${{ github.sha }}
+  path:
+    description: File to write the notes to. Defaults to release-notes.md in the runner's temp directory.
+    required: false
+    default: ''
+  remote:
+    description: Git remote to fetch history from
+    required: false
+    default: origin
+  repository:
+    description: owner/repo the releases and pull requests are in
+    required: false
+    default: ${{ github.repository }}
+  token:
+    description: Token to read releases and pull requests with (pull-requests read)
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  path:
+    description: File the notes were written to, for create-release's notes-file
+    value: ${{ steps.notes.outputs.path }}
+  previous-tag:
+    description: Tag of the last stable release, or empty for the first one or a prerelease
+    value: ${{ steps.notes.outputs.previous-tag }}
+  previous-version:
+    description: Version of the last stable release, or empty for the first one or a prerelease
+    value: ${{ steps.notes.outputs.previous-version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Write release notes
+      id: notes
+      shell: bash
+      env:
+        STABLE: ${{ inputs.stable }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+        LABEL: ${{ inputs.label }}
+        BASE_BRANCH: ${{ inputs.base-branch }}
+        FOOTER: ${{ inputs.footer }}
+        SHA: ${{ inputs.sha }}
+        NOTES_PATH: ${{ inputs.path }}
+        REMOTE: ${{ inputs.remote }}
+        GH_REPO: ${{ inputs.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/../scripts/release-notes.sh"
